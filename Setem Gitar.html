@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Setem Gitar</title>
+<meta name="claude:search" content="Tuner gitar di browser yang mendengarkan senar lewat mikrofon dan menunjukkan apakah nadanya terlalu tinggi, terlalu rendah, atau pas, lewat jarum di dial. Pilih penyetelan standar, Drop D, DADGAD, atau setengah nada turun, dan ketuk senar untuk mendengar nada acuan. Tampilannya hijau seafoam dengan dial berbingkai kuningan seperti gitar vintage. Mirip aplikasi guitar tuner atau pitch detector.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gloock&family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#C9E0D5; --panel:#EAF3EE; --ink:#14302A; --muted:#4A675D;
+  --brass:#9A6B22; --ok:#1B7A53; --off:#C13A2A; --line:rgba(20,48,42,.2);
+  --serif:"Gloock","Iowan Old Style",Georgia,serif;
+  --sans:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0F211D; --panel:#17302A; --ink:#DDEEE6; --muted:#9BB8AD;
+    --brass:#D4A352; --ok:#5FD3A0; --off:#FF7A66; --line:rgba(221,238,230,.22);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0F211D; --panel:#17302A; --ink:#DDEEE6; --muted:#9BB8AD;
+  --brass:#D4A352; --ok:#5FD3A0; --off:#FF7A66; --line:rgba(221,238,230,.22);
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.5;display:flex;justify-content:center;padding:20px 16px 32px}
+main{width:100%;max-width:460px}
+h1{font-family:var(--serif);font-weight:400;font-size:2rem;margin:8px 0 2px;letter-spacing:.01em}
+.sub{margin:0 0 20px;color:var(--muted);font-size:.95rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:28px;padding:18px 16px 20px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+label.sel{display:block;flex:1;min-width:0}
+select{width:100%;font:inherit;color:var(--ink);background:transparent;border:1.5px solid var(--line);border-radius:999px;padding:10px 14px}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:999px;padding:3px}
+.seg button{font:inherit;font-size:.9rem;border:0;background:transparent;color:var(--muted);padding:7px 14px;border-radius:999px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+svg{display:block;width:100%;height:auto;margin-top:10px}
+.base{fill:none;stroke:var(--brass);stroke-width:3;stroke-linecap:round}
+.zone{fill:none;stroke:var(--ok);stroke-width:10;opacity:.28}
+.tick{stroke:var(--muted);stroke-width:1.5}
+.tick.major{stroke:var(--ink);stroke-width:2.5}
+.lbl{fill:var(--muted);font:500 12px var(--sans);text-anchor:middle}
+.needle{stroke:var(--off);stroke-width:3.5;stroke-linecap:round;transition:opacity .3s}
+.pivot{fill:var(--brass)}
+#app[data-state="idle"] .needle,#app[data-state="listen"] .needle{opacity:.3}
+#app[data-state="ok"] .needle{stroke:var(--ok)}
+#app[data-state="ok"] .zone{opacity:.6}
+.note{text-align:center;font-family:var(--serif);font-size:6.2rem;line-height:1;margin:6px 0 0;min-height:6.2rem}
+.note sub{font-family:var(--sans);font-size:1.1rem;color:var(--muted);vertical-align:baseline;margin-left:2px}
+.read{display:flex;justify-content:space-between;margin:10px 6px 0;color:var(--muted);font-size:.95rem;font-variant-numeric:tabular-nums}
+#status{text-align:center;font-weight:700;margin:14px 0 4px;min-height:1.6em}
+#app[data-state="ok"] #status{color:var(--ok)}
+.pegs{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:18px 0 6px}
+.peg{aspect-ratio:1;border-radius:50%;border:2px solid var(--brass);background:var(--panel);color:var(--ink);font-family:var(--serif);font-size:1.35rem;cursor:pointer;padding:0;display:grid;place-items:center;transition:background .2s,color .2s}
+.peg.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+#app[data-state="ok"] .peg.on{background:var(--ok);border-color:var(--ok);color:var(--panel)}
+.hint{margin:0 0 16px;color:var(--muted);font-size:.85rem;text-align:center}
+.go{width:100%;font:700 1.05rem var(--sans);border:0;border-radius:999px;padding:15px;background:var(--brass);color:var(--panel);cursor:pointer}
+.go[aria-pressed="true"]{background:var(--ink)}
+:root[data-theme="dark"] .go,:root:not([data-theme="light"]) .go{color:#0F211D}
+button:focus-visible,select:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app" data-state="idle">
+  <h1>Setem Gitar</h1>
+  <p class="sub">Petik satu senar, ikuti jarumnya sampai pas.</p>
+  <section class="card" aria-label="Tuner">
+    <div class="row">
+      <label class="sel"><span class="visually-hidden" style="position:absolute;left:-9999px">Penyetelan</span>
+        <select id="tuning"></select>
+      </label>
+      <div class="seg" role="group" aria-label="Mode">
+        <button id="m-auto" aria-pressed="true">Otomatis</button>
+        <button id="m-manual" aria-pressed="false">Manual</button>
+      </div>
+    </div>
+    <svg viewBox="0 0 400 232" role="img" aria-label="Dial penyetel, jarum menunjukkan selisih nada dalam cent">
+      <g id="dial"></g>
+      <g id="needle" class="needle-g">
+        <line class="needle" x1="200" y1="210" x2="200" y2="62"></line>
+        <circle class="pivot" cx="200" cy="210" r="9"></circle>
+      </g>
+    </svg>
+    <div class="note" id="note" aria-hidden="true">–</div>
+    <div class="read"><span id="hz">– Hz</span><span id="cents">– cent</span></div>
+    <div id="status" role="status" aria-live="polite">Tekan Mulai, lalu petik satu senar.</div>
+    <div class="pegs" id="pegs"></div>
+    <p class="hint">Ketuk senar untuk mendengar nada acuannya.</p>
+    <button class="go" id="go" aria-pressed="false">Mulai</button>
+  </section>
+</main>
+<script>
+(function(){
+  var TUNINGS=[
+    {id:"standar",label:"Standar (E A D G B E)",s:[["E",2,82.41],["A",2,110],["D",3,146.83],["G",3,196],["B",3,246.94],["E",4,329.63]]},
+    {id:"dropd",label:"Drop D (D A D G B E)",s:[["D",2,73.42],["A",2,110],["D",3,146.83],["G",3,196],["B",3,246.94],["E",4,329.63]]},
+    {id:"dadgad",label:"DADGAD",s:[["D",2,73.42],["A",2,110],["D",3,146.83],["G",3,196],["A",3,220],["D",4,293.66]]},
+    {id:"half",label:"Setengah nada turun",s:[["E\u266D",2,77.78],["A\u266D",2,103.83],["D\u266D",3,138.59],["G\u266D",3,185],["B\u266D",3,233.08],["E\u266D",4,311.13]]}
+  ];
+  var $=function(s){return document.querySelector(s)};
+  var app=$("#app"),selEl=$("#tuning"),pegsEl=$("#pegs"),noteEl=$("#note");
+  var hzEl=$("#hz"),centsEl=$("#cents"),statusEl=$("#status"),needle=$("#needle"),go=$("#go");
+  var reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var tuning=TUNINGS[0],mode="auto",sel=0,target=-1;
+  var ctx=null,analyser=null,stream=null,buf=null,running=false;
+  var hist=[],lastSignal=0,lastDet=0,cur=0,tgt=0;
+
+  function pt(r,deg){var a=deg*Math.PI/180;return [200+r*Math.sin(a),210-r*Math.cos(a)]}
+  function arc(r,d1,d2){var p1=pt(r,d1),p2=pt(r,d2);return "M"+p1[0]+" "+p1[1]+" A"+r+" "+r+" 0 0 1 "+p2[0]+" "+p2[1]}
+  function drawDial(){
+    var h='<path class="base" d="'+arc(172,-62,62)+'"/>';
+    h+='<path class="zone" d="'+arc(172,-6,6)+'"/>';
+    for(var c=-50;c<=50;c+=5){
+      var major=c%10===0,len=c===0?26:(major?18:10);
+      var a=pt(158,c*1.2),b=pt(158-len,c*1.2);
+      h+='<line class="tick'+(major?' major':'')+'" x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'"/>';
+    }
+    [[-50,"\u221250"],[0,"0"],[50,"+50"]].forEach(function(l){
+      var p=pt(110,l[0]*1.2);h+='<text class="lbl" x="'+p[0]+'" y="'+(p[1]+4)+'">'+l[1]+'</text>';
+    });
+    $("#dial").innerHTML=h;
+  }
+  function drawPegs(){
+    pegsEl.innerHTML="";
+    tuning.s.forEach(function(s,i){
+      var b=document.createElement("button");
+      b.className="peg";b.textContent=s[0];
+      b.setAttribute("aria-label","Senar "+(6-i)+", nada "+s[0]);
+      b.onclick=function(){sel=i;if(mode==="manual")target=i;playTone(s[2]);refresh();};
+      pegsEl.appendChild(b);
+    });
+  }
+  function setNote(i){
+    if(i<0){noteEl.textContent="\u2013";return}
+    var s=tuning.s[i];noteEl.innerHTML=s[0]+"<sub>"+s[1]+"</sub>";
+  }
+  function setState(st){app.setAttribute("data-state",st)}
+  function refresh(){
+    var pegs=pegsEl.children;
+    for(var i=0;i<pegs.length;i++)pegs[i].classList.toggle("on",i===target);
+  }
+  function setMode(m){
+    mode=m;
+    $("#m-auto").setAttribute("aria-pressed",m==="auto");
+    $("#m-manual").setAttribute("aria-pressed",m==="manual");
+    target=m==="manual"?sel:-1;
+    setNote(target);refresh();
+  }
+  function ensureCtx(){
+    if(!ctx){var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;ctx=new AC();}
+    if(ctx.state==="suspended")ctx.resume();
+    return ctx;
+  }
+  function playTone(f){
+    var c=ensureCtx();if(!c)return;
+    var o=c.createOscillator(),g=c.createGain(),t=c.currentTime;
+    o.type="triangle";o.frequency.value=f;
+    g.gain.setValueAtTime(.0001,t);
+    g.gain.exponentialRampToValueAtTime(.22,t+.04);
+    g.gain.exponentialRampToValueAtTime(.0001,t+1.8);
+    o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+1.9);
+  }
+  function detect(b,sr){
+    var N=b.length,W=N>>1,tMin=Math.floor(sr/1200),tMax=Math.min(W-1,Math.floor(sr/60));
+    var d=new Float32Array(tMax+2),run=0;
+    for(var tau=1;tau<=tMax;tau++){
+      var s=0;for(var i=0;i<W;i++){var x=b[i]-b[i+tau];s+=x*x}
+      run+=s;d[tau]=run?s*tau/run:1;
+    }
+    var t=tMin;
+    while(t<tMax){
+      if(d[t]<0.12){while(t+1<tMax&&d[t+1]<d[t])t++;break}
+      t++;
+    }
+    if(t>=tMax||t<2)return -1;
+    var x0=d[t-1],x1=d[t],x2=d[t+1],den=x0-2*x1+x2;
+    var better=den!==0?t+(x0-x2)/(2*den):t;
+    return sr/better;
+  }
+  function nearest(f){
+    var best=0,bd=1e9;
+    tuning.s.forEach(function(s,i){var d=Math.abs(Math.log(f/s[2]));if(d<bd){bd=d;best=i}});
+    return best;
+  }
+  function median(a){var b=a.slice().sort(function(x,y){return x-y});return b[b.length>>1]}
+  function fmt(c){var r=Math.round(c);return (r>0?"+":r<0?"\u2212":"")+Math.abs(r)}
+
+  function listen(now){
+    analyser.getFloatTimeDomainData(buf);
+    var rms=0;for(var i=0;i<buf.length;i++)rms+=buf[i]*buf[i];
+    rms=Math.sqrt(rms/buf.length);
+    if(rms<0.008){
+      if(now-lastSignal>700){
+        hist=[];tgt=0;setState("listen");
+        statusEl.textContent="Mendengarkan\u2026 petik satu senar.";
+        hzEl.textContent="\u2013 Hz";centsEl.textContent="\u2013 cent";
+        if(mode==="auto"){target=-1;setNote(-1);refresh()}
+      }
+      return;
+    }
+    var f=detect(buf,ctx.sampleRate);
+    if(f<60||f>1200)return;
+    hist.push(f);if(hist.length>5)hist.shift();
+    var hz=median(hist);lastSignal=now;
+    var idx=mode==="manual"?sel:nearest(hz);
+    if(idx!==target){target=idx;setNote(idx);refresh()}
+    var cents=1200*Math.log(hz/tuning.s[idx][2])/Math.LN2;
+    tgt=Math.max(-50,Math.min(50,cents))*1.2;
+    hzEl.textContent=hz.toFixed(1)+" Hz";
+    centsEl.textContent=fmt(cents)+" cent";
+    if(Math.abs(cents)<=5){setState("ok");statusEl.textContent="Pas."}
+    else if(cents>0){setState("sharp");statusEl.textContent="Terlalu tinggi, kendurkan sedikit."}
+    else{setState("flat");statusEl.textContent="Terlalu rendah, kencangkan sedikit."}
+  }
+  function frame(now){
+    if(running&&now-lastDet>50){lastDet=now;listen(now)}
+    cur=reduce?tgt:cur+(tgt-cur)*0.22;
+    needle.setAttribute("transform","rotate("+cur.toFixed(2)+" 200 210)");
+    requestAnimationFrame(frame);
+  }
+  function start(){
+    var c=ensureCtx();
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!c){
+      statusEl.textContent="Browser ini tidak mendukung mikrofon. Nada acuan tetap bisa dipakai.";return;
+    }
+    navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}).then(function(s){
+      stream=s;
+      analyser=c.createAnalyser();analyser.fftSize=4096;
+      c.createMediaStreamSource(s).connect(analyser);
+      buf=new Float32Array(analyser.fftSize);
+      running=true;lastSignal=performance.now();
+      go.textContent="Berhenti";go.setAttribute("aria-pressed","true");
+      setState("listen");statusEl.textContent="Mendengarkan\u2026 petik satu senar.";
+    }).catch(function(){
+      statusEl.textContent="Mikrofon tidak bisa diakses. Izinkan akses mikrofon di pengaturan browser, lalu tekan Mulai lagi. Nada acuan tetap bisa dipakai.";
+    });
+  }
+  function stop(){
+    running=false;
+    if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}
+    go.textContent="Mulai";go.setAttribute("aria-pressed","false");
+    tgt=0;hist=[];setState("idle");
+    statusEl.textContent="Tekan Mulai, lalu petik satu senar.";
+    hzEl.textContent="\u2013 Hz";centsEl.textContent="\u2013 cent";
+    if(mode==="auto"){target=-1;setNote(-1);refresh()}
+  }
+
+  TUNINGS.forEach(function(t,i){var o=document.createElement("option");o.value=i;o.textContent=t.label;selEl.appendChild(o)});
+  selEl.onchange=function(){tuning=TUNINGS[selEl.value];sel=0;drawPegs();setMode(mode)};
+  $("#m-auto").onclick=function(){setMode("auto")};
+  $("#m-manual").onclick=function(){setMode("manual")};
+  go.onclick=function(){running?stop():start()};
+  drawDial();drawPegs();setMode("auto");
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
